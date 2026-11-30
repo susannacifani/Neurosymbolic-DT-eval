@@ -7,7 +7,9 @@ DT/latex/convergence_per_task/ (per l'analisi).
 Tabella LaTeX: success rate, stessi numeri delle figure, per i due gruppi. Per le figure dei gruppi anche il codice
 LaTeX con la caption, in convergence_figures.txt.
 Output in DT/latex/: convergence_<gruppo>_<metrica>.png, convergence_figures.txt (serve graphicx),
-convergence_table.txt (servono booktabs, multirow).
+convergence_table.txt (servono booktabs, multirow), convergence_per_task/; per gli stati image gli stessi file
+con "image" nel nome (convergence_image_<gruppo>_<metrica>.png, convergence_figures_image.txt,
+convergence_table_image.txt, convergence_per_task_image/).
 Uso: python3 DT/plot_dt_convergence.py
 """
 from functools import lru_cache
@@ -22,8 +24,8 @@ import pandas as pd
 # =====================================================================
 # CONFIGURAZIONE
 # =====================================================================
-SEEDS = [0, 1, 2]
-STATE_TYPE = "Symbolic"
+SEEDS = {"Symbolic": list(range(10)), "Image": list(range(10))}   # seed per tipo di stato
+STATE_TYPES = ["Symbolic", "Image"]
 GROUPS = [("tasks1-6", "tasks 1--6", [1, 2, 3, 4, 5, 6]),
           ("tasks7-10", "tasks 7--10", [7, 8, 9, 10])]
 PLOT_METRICS = ["sr"]          # tra "sr", "cdr", "reward"
@@ -43,17 +45,37 @@ METRICS = [("sr", "success rate (%)", "success", 100.0),
            ("reward", "reward", "reward_puro", 1.0)]
 
 
+STATE_TYPE = STATE_TYPES[0]   # tipo di stato corrente (lo imposta il ciclo in fondo)
+
+
+def suffix(state_type):
+    """parte del nome dei file: niente per Symbolic (nomi di sempre), "image" per Image"""
+    return "" if state_type == "Symbolic" else state_type.lower()
+
+
+def seed_range(seeds):
+    """0--9 per seed consecutivi, altrimenti la lista"""
+    seeds = sorted(seeds)
+    if len(seeds) > 2 and seeds == list(range(seeds[0], seeds[-1] + 1)):
+        return f"{seeds[0]}--{seeds[-1]}"
+    return ", ".join(map(str, seeds))
+
+
 @lru_cache(maxsize=None)
-def load(root, reward_type, task, seed, dataset, epoch):
+def _load(state_type, root, reward_type, task, seed, dataset, epoch):
     sub = "eval" if epoch == 200 else f"epoch{epoch:03d}/eval"
-    return pd.read_csv(root / STATE_TYPE / reward_type / f"task{task}" / f"seed{seed}" / sub / f"eval_{dataset}.csv")
+    return pd.read_csv(root / state_type / reward_type / f"task{task}" / f"seed{seed}" / sub / f"eval_{dataset}.csv")
+
+
+def load(root, reward_type, task, seed, dataset, epoch):
+    return _load(STATE_TYPE, root, reward_type, task, seed, dataset, epoch)
 
 
 def curve(root, reward_type, tasks, dataset, metric):
     """(media, std) tra i seed della media sui task, per ogni epoch"""
     _, _, column, scale = metric
     per_seed = np.array([[np.mean([scale * load(root, reward_type, t, s, dataset, e)[column].mean() for t in tasks])
-                          for e in EPOCHS] for s in SEEDS])
+                          for e in EPOCHS] for s in SEEDS[STATE_TYPE]])
     return per_seed.mean(axis=0), per_seed.std(axis=0, ddof=1)
 
 
@@ -94,11 +116,15 @@ def latex_figure(key, title, metric):
     caption = (f"\\textbf{{Learning curves, {STATE_TYPE.lower()} states, {title}.}} {name} of DT, DT+NRM and "
                f"DT+Oracle for the models saved at epochs {', '.join(map(str, EPOCHS))} of training ($K=20$, 500 test "
                f"episodes). Rows: three-value and distance reward; columns: medium-expert, medium and medium-replay "
-               f"datasets. Each line is the mean over seeds {', '.join(map(str, SEEDS))} of the average over "
+               f"datasets. Each line is the mean over seeds {seed_range(SEEDS[STATE_TYPE])} of the average over "
                f"{title}; the shaded band is $\\pm$ one standard deviation over seeds.")
     return "\n".join([r"\begin{figure}[t]", r"\centering",
-                      f"\\includegraphics[width=\\linewidth]{{convergence_{key}_{metric[0]}.png}}",
-                      f"\\caption{{{caption}}}", f"\\label{{fig:convergence_{key}_{metric[0]}}}", r"\end{figure}"])
+                      f"\\includegraphics[width=\\linewidth]{{{name_of(key, metric)}.png}}",
+                      f"\\caption{{{caption}}}", f"\\label{{fig:{name_of(key, metric)}}}", r"\end{figure}"])
+
+
+def name_of(key, metric):
+    return "_".join(x for x in ("convergence", suffix(STATE_TYPE), key, metric[0]) if x)
 
 
 def fmt(mean, std):
@@ -111,8 +137,8 @@ def table():
         r"\begin{table}[t]", r"\centering", r"\small",
         f"\\caption{{\\textbf{{Convergence ({STATE_TYPE.lower()} states).}} Success rate (\\%) of the models saved at "
         f"epochs {', '.join(map(str, EPOCHS))}, averaged over the tasks of each group; mean $\\pm$ std over seeds "
-        f"{', '.join(map(str, SEEDS))} of the per-seed average.}}",
-        r"\label{tab:convergence}",
+        f"{seed_range(SEEDS[STATE_TYPE])} of the per-seed average.}}",
+        f"\\label{{tab:convergence{'_' + suffix(STATE_TYPE) if suffix(STATE_TYPE) else ''}}}",
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{lll " + " ".join("c" * n for _ in DATASETS) + "}",
         r"\toprule",
@@ -143,18 +169,21 @@ def table():
 if __name__ == "__main__":
     out_dir = DT_DIR / "latex"
     out_dir.mkdir(exist_ok=True)
-    figures = []
-    for metric in [m for m in METRICS if m[0] in PLOT_METRICS]:
-        for key, title, tasks in GROUPS:
-            figure(out_dir / f"convergence_{key}_{metric[0]}", title, tasks, metric)
-            figures.append(latex_figure(key, title, metric))
-        if PER_TASK:
-            (out_dir / "convergence_per_task").mkdir(exist_ok=True)
-            for t in range(1, 11):
-                figure(out_dir / "convergence_per_task" / f"task{t}_{metric[0]}", f"task {t}", [t], metric)
-    (out_dir / "convergence_figures.txt").write_text(
-        "% generato da DT/plot_dt_convergence.py; serve \\usepackage{graphicx}\n" + "\n\n".join(figures) + "\n")
-    out = out_dir / "convergence_table.txt"
-    out.write_text("% generato da DT/plot_dt_convergence.py; servono \\usepackage{booktabs,multirow,graphicx}\n"
-                   + table() + "\n")
-    print(f"figure e tabella in {out_dir}")
+    for STATE_TYPE in STATE_TYPES:
+        tag = f"_{suffix(STATE_TYPE)}" if suffix(STATE_TYPE) else ""
+        figures = []
+        for metric in [m for m in METRICS if m[0] in PLOT_METRICS]:
+            for key, title, tasks in GROUPS:
+                figure(out_dir / name_of(key, metric), title, tasks, metric)
+                figures.append(latex_figure(key, title, metric))
+            if PER_TASK:
+                per_task = out_dir / f"convergence_per_task{tag}"
+                per_task.mkdir(exist_ok=True)
+                for t in range(1, 11):
+                    figure(per_task / f"task{t}_{metric[0]}", f"task {t}", [t], metric)
+        (out_dir / f"convergence_figures{tag}.txt").write_text(
+            "% generato da DT/plot_dt_convergence.py; serve \\usepackage{graphicx}\n" + "\n\n".join(figures) + "\n")
+        (out_dir / f"convergence_table{tag}.txt").write_text(
+            "% generato da DT/plot_dt_convergence.py; servono \\usepackage{booktabs,multirow,graphicx}\n"
+            + table() + "\n")
+        print(f"{STATE_TYPE}: figure e tabella in {out_dir}")

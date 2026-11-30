@@ -7,9 +7,10 @@ task del gruppo.
 La tabella viene scritta in un file .txt (in Grounding/latex/) da cui si incolla nel documento;
 servono \\usepackage{booktabs,graphicx}.
 
-Uso: imposta la CONFIGURAZIONE qui sotto e premi Run.
+Uso: imposta la CONFIGURAZIONE qui sotto e premi Run, oppure python3 Grounding/latex_grounding_table.py [balanced|symbol]
 """
 import re
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -18,7 +19,7 @@ import numpy as np
 # CONFIGURAZIONE: modifica qui cosa generare, poi premi Run
 # =====================================================================
 SEEDS = None             # es. [0] oppure [0, 1, 2]; None = tutti i seed trovati
-METRIC = "balanced"      # "balanced" = balanced accuracy del reward; "symbol" = symbol accuracy
+METRIC = sys.argv[1] if len(sys.argv) > 1 else "balanced"   # "balanced" = balanced accuracy del reward; "symbol" = symbol accuracy
 OUTPUT = None            # None = Grounding/latex/grounder_<metric>.txt
 # =====================================================================
 
@@ -53,6 +54,14 @@ CAPTIONS = {
                r"leaves the reward of every sequence unchanged is taken."),
 }
 LABELS = {"balanced": "tab:grounder_reward_prediction", "symbol": "tab:grounder_symbol_accuracy"}
+
+
+def seed_range(seeds):
+    """0--9 per seed consecutivi, altrimenti la lista"""
+    seeds = sorted(seeds)
+    if len(seeds) > 2 and seeds == list(range(seeds[0], seeds[-1] + 1)):
+        return f"{seeds[0]}--{seeds[-1]}"
+    return ", ".join(map(str, seeds))
 
 
 def find_seeds():
@@ -105,15 +114,25 @@ def block(state_type, title):
 
 
 def table():
-    seeds_text = ", ".join(map(str, SEEDS))
     blocks = [(st, title, *block(st, title)) for st, title in STATE_TYPES]
     blocks = [b for b in blocks if b[3]]
+    # seed con almeno un risultato, per tipo di stato (symbolic e image possono averne un numero diverso)
+    used = {st: [s for s in SEEDS if any(value(st, rt, t, s, ds) is not None for rt, _ in REWARD_TYPES
+                                         for ds, _ in DATASETS for t in tasks)] for st, _, _, tasks in blocks}
+    if len({tuple(v) for v in used.values()}) == 1:
+        seeds = next(iter(used.values()))
+        seeds_text = f"{len(seeds)} seeds ({seed_range(seeds)})"
+    else:
+        seeds = max(used.values(), key=len)
+        seeds_text = " and ".join(f"{len(v)} seeds ({seed_range(v)}) for {st.lower()} states" for st, v in used.items())
     image = next((tasks for st, _, _, tasks in blocks if st == "Image"), [])
-    seed_part = ((f" Mean $\\pm$ std over {len(SEEDS)} seeds ({seeds_text})" if len(SEEDS) > 1
-                  else f" Seed {seeds_text}")
-                 + "; the last rows of the symbolic block average over tasks 1--6 and over tasks 7--10, with the "
-                   "std over seeds of the per-seed average."
-                 + (f" Image states: only tasks {' and '.join(map(str, image))} (--: not run)." if image else ""))
+    complete = image == list(TASKS)
+    seed_part = ((f" Mean $\\pm$ std over {seeds_text}" if len(seeds) > 1
+                  else f" Seed {seed_range(seeds)}")
+                 + f"; the last rows of {'each block' if complete else 'the symbolic block'} average over tasks "
+                   "1--6 and over tasks 7--10, with the std over seeds of the per-seed average."
+                 + (f" Image states: only tasks {', '.join(map(str, image))} (--: not run)."
+                    if image and not complete else ""))
     lines = [
         r"\begin{table}[p]",
         r"\centering",

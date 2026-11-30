@@ -3,7 +3,7 @@
 Per ogni combinazione: training (MAX_EPOCHS epoch fisse) e valutazione del modello finale e di quelli
 alle epoch SAVE_EPOCHS. Risultati in DT/<State>/<reward>/task<N>/seed<S>/ (vedi decision_transformer.py).
 Uso: imposta la CONFIGURAZIONE e premi Run, oppure
-    python3 DT/experiments_dt.py [reward1,...] [task1,...] [dataset1,...] [state1,...]
+    python3 DT/experiments_dt.py [reward1,...] [task1,...] [dataset1,...] [state1,...] [seed1,...]
 (gli argomenti mancanti prendono i valori della configurazione)
 """
 import gc
@@ -64,6 +64,7 @@ if __name__ == "__main__":
     TASKS = [int(t) for t in sys.argv[2].split(",")] if len(sys.argv) > 2 else TASKS
     DATASETS = sys.argv[3].split(",") if len(sys.argv) > 3 else DATASETS
     STATE_TYPES = sys.argv[4].split(",") if len(sys.argv) > 4 else STATE_TYPES
+    SEEDS = [int(s) for s in sys.argv[5].split(",")] if len(sys.argv) > 5 else SEEDS
     jobs = [(st, rt, task, ds, seed) for st in STATE_TYPES for rt in REWARD_TYPES for task in TASKS
             for ds in DATASETS for seed in SEEDS]
     if NUM_WORKERS > 1:

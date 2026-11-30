@@ -17,7 +17,7 @@ pip install -r requirements.txt
 
 ## Usage (Grid7)
 
-Setting: 50 object layouts (the same in training and test, only the start position changes), DT context K = 20, 200 training epochs without early stopping (models are also saved and evaluated at epochs 50, 100 and 150), 3 seeds.
+Setting: 50 object layouts (the same in training and test, only the start position changes), DT context K = 20, 200 training epochs without early stopping (models are also saved and evaluated at epochs 50, 100 and 150), 10 seeds (0-9). The experiment scripts run seeds 0, 1, 2 by default; other seeds are passed on the command line.
 
 Every script has a configuration block at the top: set it and run the script. Completed runs are skipped, so an interrupted launch can be restarted.
 
@@ -27,6 +27,7 @@ Every script has a configuration block at the top: set it and run the script. Co
 | Train and evaluate the grounder | `Grounding/experiments_grounding.py` |
 | Train and evaluate the DT | `DT/experiments_dt.py` |
 | DT with the automaton state (from the grounder or the true one) | `DT/experiments_dt_automaton.py` |
+| Trajectory Transformer baselines: TT, TT with the automaton state from the grounder or the true one | `TT/experiments_tt.py` |
 | Result tables (terminal / LaTeX) and convergence plot | `print_*.py`, `latex_*.py` in `DT/`, `Grounding/` and `Dataset/`; `DT/plot_dt_convergence.py`, `DT/latex_dt_convergence.py` |
 | Checks: DT correctness, automaton state recovered by the grounders | `DT/check_dt.py`, `DT/grounder_state_quality.py` |
 

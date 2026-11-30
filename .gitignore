@@ -42,11 +42,22 @@ Grid*/DT/latex/
 Grid*/Grounding/latex/
 Grid*/Dataset/latex/
 
-# world model del 7x7: copia di quello della 4x4, ancora da adattare
-Grid7/WorldModel/
+# world model del 7x7: copia di quello della 4x4, ancora da adattare. Si pubblica solo latent_check.py
+# (l'autoencoder usato dal Trajectory Transformer)
+Grid7/WorldModel/*
+!Grid7/WorldModel/latent_check.py
 
-# Trajectory Transformer del 7x7: in sviluppo
-Grid7/TT/
+# Trajectory Transformer del 7x7: solo il codice; autoencoder, modelli, log, valutazioni e vecchie prove restano fuori
+Grid7/TT/*
+!Grid7/TT/*.py
 
 # esperimenti esplorativi (altri numeri di mappe, contesto, early stopping, ...): codice e risultati
 Grid*/old_experiments/
+
+# tutorial personale per VPN e server
+TUTORIAL_SERVER.md
+
+# log e code dei lanci sul server; ambiente Docker per il server (non pubblicato)
+logs/
+logs_server/
+docker/

@@ -7,6 +7,7 @@ Stesso training e stessa valutazione di experiments_dt.py.
 Risultati in DT/automaton_state/<automaton>/<State>/<reward>/task<N>/seed<S>/
 Uso: imposta la CONFIGURAZIONE e premi Run, oppure
     python3 DT/experiments_dt_automaton.py [true|grounder] [reward1,...] [task1,...] [dataset1,...] [state1,...]
+        [seed1,...]
 (gli argomenti mancanti prendono i valori della configurazione)
 """
 import gc
@@ -41,6 +42,7 @@ def main():
     tasks = [int(t) for t in sys.argv[3].split(",")] if len(sys.argv) > 3 else TASKS
     datasets = sys.argv[4].split(",") if len(sys.argv) > 4 else DATASETS
     state_types = sys.argv[5].split(",") if len(sys.argv) > 5 else STATE_TYPES
+    seeds = [int(s) for s in sys.argv[6].split(",")] if len(sys.argv) > 6 else SEEDS
     if automaton not in ("true", "grounder"):
         sys.exit(f"automa sconosciuto: {automaton} (true o grounder)")
     summary = []
@@ -48,7 +50,7 @@ def main():
         for reward_type in reward_types:
             for task in tasks:
                 for dataset in datasets:
-                    for seed in SEEDS:
+                    for seed in seeds:
                         name = f"automa {automaton} / {state_type} / {reward_type} / task{task} / {dataset} / seed{seed}"
                         print(f"\n{'=' * 70}\n {name}\n{'=' * 70}", flush=True)
                         try:

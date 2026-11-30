@@ -5,7 +5,7 @@ Risultati in Grounding/<State>/<reward>/task<N>/seed<S>/{grounder,log}/; li usa 
 (DT/experiments_dt_automaton.py con AUTOMATON = "grounder"), con lo stesso task, dataset e seed.
 Tabella: python3 Grid7/Grounding/print_grounding_table.py
 Uso: imposta la CONFIGURAZIONE e premi Run, oppure
-    python3 Grounding/experiments_grounding.py [reward1,...] [task1,...] [dataset1,...] [state1,...]
+    python3 Grounding/experiments_grounding.py [reward1,...] [task1,...] [dataset1,...] [state1,...] [seed1,...]
 (gli argomenti mancanti prendono i valori della configurazione)
 """
 import gc
@@ -66,6 +66,7 @@ if __name__ == "__main__":
     TASKS = [int(t) for t in sys.argv[2].split(",")] if len(sys.argv) > 2 else TASKS
     DATASETS = sys.argv[3].split(",") if len(sys.argv) > 3 else DATASETS
     STATE_TYPES = sys.argv[4].split(",") if len(sys.argv) > 4 else STATE_TYPES
+    SEEDS = [int(s) for s in sys.argv[5].split(",")] if len(sys.argv) > 5 else SEEDS
     jobs = [(st, rt, task, ds, seed) for st in STATE_TYPES for rt in REWARD_TYPES for task in TASKS
             for ds in DATASETS for seed in SEEDS]
     results = dict(run_job(job) for job in jobs if job[0] == "image")

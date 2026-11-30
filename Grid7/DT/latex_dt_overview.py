@@ -1,11 +1,10 @@
-"""Tabella LaTeX riassuntiva: DT, DT+NRM e DT+Oracle su tutti i task, in una pagina (orizzontale).
+"""Tabelle LaTeX riassuntive: DT, DT+NRM e DT+Oracle su tutti i task, una tabella (orizzontale) per tipo di stato.
 
-Colonne: three_value e distance, per ognuno i 3 dataset, per ognuno Reward, CDR e SR. Righe: blocco
-Symbolic (task 1-10, poi le medie sui task 1-6 e 7-10) e blocco Image (solo i task con
-risultati). In ogni cella media +- deviazione standard tra i seed; nelle medie, tra i seed delle medie sui
+Colonne: three_value e distance, per ognuno i 3 dataset, per ognuno Reward, CDR e SR. Righe: i task con
+risultati, poi (se ci sono tutti) le medie sui task 1-6 e 7-10. In ogni cella media +- deviazione standard tra i seed; nelle medie, tra i seed delle medie sui
 task del gruppo. Il migliore dei tre metodi e' in \\best, il secondo in \\second (a parita' al primo posto
 nessun secondo).
-La tabella viene scritta in DT/latex/overview_epoch<E>.txt; servono
+Le tabelle vengono scritte in DT/latex/overview_epoch<E>_symbolic.txt e overview_epoch<E>_image.txt; servono
 \\usepackage{booktabs,multirow,adjustbox,rotating}.
 Uso: imposta la CONFIGURAZIONE e premi Run, oppure python3 DT/latex_dt_overview.py [epoch]
 """
@@ -19,7 +18,7 @@ import pandas as pd
 # =====================================================================
 # CONFIGURAZIONE
 # =====================================================================
-SEEDS = [0, 1, 2]
+SEEDS = {"Symbolic": list(range(10)), "Image": list(range(10))}   # seed per tipo di stato
 EPOCH = int(sys.argv[1]) if len(sys.argv) > 1 else 200   # 200 = modelli finali; 50, 100, 150 = intermedi
 # =====================================================================
 
@@ -32,9 +31,17 @@ DATASETS = [("medium_expert", "medium-expert"), ("medium", "medium"), ("medium_r
 METRICS = [("Reward", lambda d: d["reward_puro"].mean()), ("CDR", lambda d: d["discounted_reward"].mean()),
            ("SR (\\%)", lambda d: 100.0 * d["success"].mean())]
 EVAL_DIR = "eval" if EPOCH == 200 else f"epoch{EPOCH:03d}/eval"
-# righe di media del blocco Symbolic
+# righe di media (solo se ci sono tutti i task)
 GROUPS = [("\\shortstack[l]{Mean\\\\(tasks 1--6)}", [1, 2, 3, 4, 5, 6]),
           ("\\shortstack[l]{Mean\\\\(tasks 7--10)}", [7, 8, 9, 10])]
+
+
+def seed_range(seeds):
+    """0--9 per seed consecutivi, altrimenti la lista"""
+    seeds = sorted(seeds)
+    if len(seeds) > 2 and seeds == list(range(seeds[0], seeds[-1] + 1)):
+        return f"{seeds[0]}--{seeds[-1]}"
+    return ", ".join(map(str, seeds))
 
 
 @lru_cache(maxsize=None)
@@ -46,7 +53,7 @@ def value(root, state_type, reward_type, task, seed, dataset, metric):
 def per_seed(root, state_type, reward_type, tasks, dataset, metric):
     """per ogni seed con tutti i task, la media sui task (con un task solo: il valore del seed)"""
     out = []
-    for s in SEEDS:
+    for s in SEEDS[state_type]:
         values = [value(root, state_type, reward_type, t, s, dataset, metric) for t in tasks]
         if None not in values:
             out.append(float(np.mean(values)))
@@ -94,31 +101,31 @@ def block(state_type, title, tasks, groups=()):
     return lines
 
 
-def image_tasks():
+def tasks_with_results(state_type):
     return [t for t in range(1, 11) if any(
-        value(root, "Image", rt, t, s, ds, METRICS[-1][0]) is not None
-        for _, root in APPROACHES for rt, _ in REWARD_TYPES for ds, _ in DATASETS for s in SEEDS)]
+        value(root, state_type, rt, t, s, ds, METRICS[-1][0]) is not None
+        for _, root in APPROACHES for rt, _ in REWARD_TYPES for ds, _ in DATASETS for s in SEEDS[state_type])]
 
 
-def table():
+def table(state_type, tasks):
     n_data = len(DATASETS) * len(METRICS)
-    img = image_tasks()
-    caption = (f"\\textbf{{DT vs.\\ DT+NRM vs.\\ DT+Oracle, all tasks ($K={K}$, epoch {EPOCH}, 500 test episodes, "
-               f"{len(SEEDS)} seeds).}} Test episodes start from fixed positions on the 50 training layouts. "
+    complete = tasks == list(range(1, 11))   # con tutti i task anche le righe di media
+    caption = (f"\\textbf{{DT vs.\\ DT+NRM vs.\\ DT+Oracle, {state_type.lower()} states ($K={K}$, epoch {EPOCH}, "
+               f"500 test episodes, "
+               f"{len(SEEDS[state_type])} seeds).}} Test episodes start from fixed positions on the 50 training layouts. "
                f"\\emph{{DT+NRM}}: the DT also receives the automaton state predicted by the NRM grounder, learned "
                f"from rewards only (same task, dataset and seed); \\emph{{DT+Oracle}}: the DT receives the "
                f"ground-truth automaton state (upper bound for DT+NRM). Metrics: mean undiscounted return "
                f"(\\emph{{Reward}}), cumulative discounted reward ($\\gamma=0.99$, \\emph{{CDR}}) and success rate "
-               f"(\\emph{{SR}}, \\%). Mean $\\pm$ std over seeds {', '.join(map(str, SEEDS))}; the last rows of the "
-               f"symbolic block average over tasks 1--6 and over tasks 7--10, with the std over seeds of the per-seed "
-               f"average. "
-               f"Best of the three methods in bold, second underlined. Image states: only tasks "
-               f"{' and '.join(map(str, img))} with the distance reward on medium and medium-replay (--: not run).")
+               f"(\\emph{{SR}}, \\%). Mean $\\pm$ std over seeds {seed_range(SEEDS[state_type])}"
+               + ("; the last rows average over tasks 1--6 and over tasks 7--10, with the std over seeds of the "
+                  "per-seed average." if complete else f"; only tasks {', '.join(map(str, tasks))}.")
+               + " Best of the three methods in bold, second underlined.")
     header = [
         r"\begin{sidewaystable}",
         r"\centering",
         f"\\caption{{{caption}}}",
-        f"\\label{{tab:overview_epoch{EPOCH}}}",
+        f"\\label{{tab:overview_epoch{EPOCH}_{state_type.lower()}}}",
         r"\begin{adjustbox}{max width=\textwidth, max totalheight=0.62\paperwidth}",
         r"\begin{tabular}{ll " + " ".join("c" * n_data for _ in REWARD_TYPES) + "}",
         r"\toprule",
@@ -130,17 +137,20 @@ def table():
         r"\textbf{Task} & \textbf{Method} & " + " & ".join(m for _ in range(len(REWARD_TYPES) * len(DATASETS)) for m, _ in METRICS) + r" \\",
         r"\midrule",
     ]
-    lines = header + block("Symbolic", "Symbolic States", range(1, 11), GROUPS)
-    if img:
-        lines += [r"\midrule[\heavyrulewidth]"] + block("Image", "Image States", img)
+    # senza la riga col titolo del blocco: il tipo di stato e' gia' nella caption
+    lines = header + block(state_type, "", tasks, GROUPS if complete else [])[2:]
     lines += [r"\bottomrule", r"\end{tabular}", r"\end{adjustbox}", r"\end{sidewaystable}"]
     return "\n".join(lines)
 
 
 if __name__ == "__main__":
-    out = DT_DIR / "latex" / f"overview_epoch{EPOCH}.txt"
-    out.parent.mkdir(parents=True, exist_ok=True)
+    (DT_DIR / "latex").mkdir(parents=True, exist_ok=True)
     preamble = ("% generato da DT/latex_dt_overview.py; servono \\usepackage{booktabs,multirow,adjustbox,rotating}\n"
                 "\\providecommand{\\best}[1]{\\textbf{#1}}\n\\providecommand{\\second}[1]{\\underline{#1}}\n")
-    out.write_text(preamble + table() + "\n")
-    print(f"epoch {EPOCH}: tabella scritta in {out}")
+    for state_type in ("Symbolic", "Image"):
+        tasks = tasks_with_results(state_type)
+        if not tasks:
+            continue
+        out = DT_DIR / "latex" / f"overview_epoch{EPOCH}_{state_type.lower()}.txt"
+        out.write_text(preamble + table(state_type, tasks) + "\n")
+        print(f"epoch {EPOCH}, {state_type}: tabella scritta in {out}")
