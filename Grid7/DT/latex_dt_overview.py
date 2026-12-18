@@ -60,6 +60,9 @@ def per_seed(root, state_type, reward_type, tasks, dataset, metric):
     return out
 
 
+HIGHLIGHT = True   # False: niente \\best/\\second (lo usa TT/latex_tt_overview.py)
+
+
 def cells(state_type, tasks):
     """per ogni metodo la lista delle celle LaTeX della riga, con l'evidenziazione"""
     rows = {name: [] for name, _ in APPROACHES}
@@ -79,7 +82,9 @@ def cells(state_type, tasks):
                     text = f"${means[name]:.1f}$"
                     if len(v) > 1:
                         text += f"{{\\scriptsize$\\pm {np.std(v, ddof=1):.1f}$}}"
-                    if means[name] == best and len(means) > 1:
+                    if not HIGHLIGHT:
+                        pass
+                    elif means[name] == best and len(means) > 1:
                         text = f"\\best{{{text}}}"
                     elif means[name] == second:
                         text = f"\\second{{{text}}}"

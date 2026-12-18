@@ -12,6 +12,7 @@ Uso: imposta la CONFIGURAZIONE e premi Run, oppure
 (gli argomenti mancanti prendono i valori della configurazione)
 """
 import gc
+import os
 import sys
 import traceback
 
@@ -28,8 +29,8 @@ REWARD_TYPES = ["three_value", "distance"]
 TASKS = range(1, 11)
 DATASETS = ["medium_expert", "medium", "medium_replay"]
 SEEDS = [0]
-MAX_EPOCHS = 50
-SAVE_EPOCHS = (20, 30, 40)
+MAX_EPOCHS = int(os.environ.get("TT_EPOCHS", 50))   # con piu' epoch usa anche TT_RESULTS_DIR (altra cartella)
+SAVE_EPOCHS = tuple(range(20, MAX_EPOCHS, 10))
 OVERWRITE = False
 # =====================================================================
 

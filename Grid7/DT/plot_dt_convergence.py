@@ -180,7 +180,7 @@ if __name__ == "__main__":
                 per_task = out_dir / f"convergence_per_task{tag}"
                 per_task.mkdir(exist_ok=True)
                 for t in range(1, 11):
-                    figure(per_task / f"task{t}_{metric[0]}", f"task {t}", [t], metric)
+                    figure(per_task / f"dt{tag}_task{t}_{metric[0]}", f"task {t}", [t], metric)
         (out_dir / f"convergence_figures{tag}.txt").write_text(
             "% generato da DT/plot_dt_convergence.py; serve \\usepackage{graphicx}\n" + "\n\n".join(figures) + "\n")
         (out_dir / f"convergence_table{tag}.txt").write_text(

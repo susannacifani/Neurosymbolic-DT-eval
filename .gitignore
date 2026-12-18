@@ -50,6 +50,7 @@ Grid7/WorldModel/*
 # Trajectory Transformer del 7x7: solo il codice; autoencoder, modelli, log, valutazioni e vecchie prove restano fuori
 Grid7/TT/*
 !Grid7/TT/*.py
+!Grid7/TT/README.md
 
 # esperimenti esplorativi (altri numeri di mappe, contesto, early stopping, ...): codice e risultati
 Grid*/old_experiments/
@@ -57,7 +58,7 @@ Grid*/old_experiments/
 # tutorial personale per VPN e server
 TUTORIAL_SERVER.md
 
-# log e code dei lanci sul server; ambiente Docker per il server (non pubblicato)
+# log e code dei lanci sul server; test sul cluster del dipartimento
 logs/
 logs_server/
-docker/
+docker/cluster_test.sbatch

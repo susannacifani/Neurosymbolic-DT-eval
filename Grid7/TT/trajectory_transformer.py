@@ -344,10 +344,15 @@ def batch_windows(seqs, L, starts):
     return torch.from_numpy(x), torch.from_numpy(m)
 
 
+# bfloat16 solo dove la GPU lo supporta in hardware (compute capability >= 8, es. RTX 4090 del server); sulle GPU
+# piu' vecchie (es. Quadro RTX 6000 del cluster, 7.5) e' emulato e ~30 volte piu' lento, quindi si resta in float32
+AMP = torch.cuda.is_available() and torch.cuda.get_device_capability()[0] >= 8
+
+
 def window_loss(model, x, m, w, per_slot=False, total_weight=None):
     """loss pesata; con total_weight la somma dei pesi e' quella dell'intero batch (accumulo dei gradienti)"""
     x, m = x.to(device), m.to(device)
-    with torch.autocast("cuda", dtype=torch.bfloat16):
+    with torch.autocast("cuda", dtype=torch.bfloat16, enabled=AMP):
         logits, _ = model(x[:, :-1])
     logits = logits.float()
     target, mask = x[:, 1:], m[:, 1:]
